@@ -46,7 +46,7 @@
       background: rgba(255, 255, 255, 0.08);
       padding: 12px 20px;
       border-radius: 8px;
-      margin-bottom: 20px;
+      margin-bottom: 10px;
       backdrop-filter: blur(4px);
       border: 1px solid rgba(230, 207, 163, 0.2);
     }
@@ -87,14 +87,38 @@
       transition: all 0.2s;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     .btn-undo { background-color: #5c534e; color: #fff; }
-    .btn-undo:hover { background-color: #706660; }
+    .btn-undo:hover:not(:disabled) { background-color: #706660; }
 
     .btn-clear { background-color: #444; color: #fff; }
-    .btn-clear:hover { background-color: #555; }
+    .btn-clear:hover:not(:disabled) { background-color: #555; }
 
     .btn-complete { background-color: #c83c32; color: #fff; }
-    .btn-complete:hover { background-color: #e0483d; }
+    .btn-complete:hover:not(:disabled) { background-color: #e0483d; }
+
+    .btn-rewrite {
+      margin-top: 16px;
+      background-color: #e6cfa3;
+      color: #24201d;
+      padding: 10px 24px;
+      font-size: 0.95rem;
+    }
+    .btn-rewrite:hover:not(:disabled) {
+      background-color: #f3dfb8;
+    }
+
+    .stamp-hint {
+      font-size: 0.82rem;
+      color: #e6cfa3;
+      margin-bottom: 12px;
+      min-height: 1.2em;
+      text-align: center;
+    }
 
     .mat {
       background-color: #14211b;
@@ -110,30 +134,8 @@
       height: 520px;
       background-color: #fbf8f1;
       box-shadow: inset 0 0 25px rgba(200, 190, 170, 0.45);
+      overflow: hidden;
     }
-
-    .stamp-preview {
-      position: absolute;
-      z-index: 2;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      width: 38px;
-      min-height: 38px;
-      padding: 5px 3px;
-      border: 2px solid #c83c32;
-      background: rgba(200, 60, 50, 0.08);
-      color: #c83c32;
-      font: bold 16px/1.25 "Hiragino Mincho ProN", "Yu Mincho", serif;
-      writing-mode: vertical-rl;
-      overflow-wrap: anywhere;
-      cursor: grab;
-      touch-action: none;
-      user-select: none;
-    }
-
-    .stamp-preview.visible { display: flex; }
-    .stamp-preview.dragging { cursor: grabbing; opacity: 0.8; }
 
     canvas {
       display: block;
@@ -141,6 +143,52 @@
       height: 100%;
       cursor: crosshair;
       touch-action: none;
+    }
+
+    /* 半紙上の可動スタンプパーツ */
+    .stamp-piece {
+      display: none;
+      position: absolute;
+      left: 24px;
+      top: 410px;
+      width: 26px;
+      border: 2px solid #c83c32;
+      background-color: rgba(200, 60, 50, 0.08);
+      color: #c83c32;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-weight: bold;
+      font-size: 16px;
+      line-height: 20px;
+      padding: 5px 0;
+      text-align: center;
+      cursor: grab;
+      touch-action: none;
+      z-index: 10;
+      box-shadow: 0 2px 6px rgba(200, 60, 50, 0.25);
+      transition: box-shadow 0.15s;
+    }
+
+    .stamp-piece.visible {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stamp-piece:hover {
+      box-shadow: 0 0 0 2px rgba(200, 60, 50, 0.45);
+    }
+
+    .stamp-piece.dragging {
+      cursor: grabbing;
+      box-shadow: 0 6px 14px rgba(200, 60, 50, 0.45);
+    }
+
+    .stamp-piece span {
+      display: block;
+      width: 100%;
+      height: 20px;
+      line-height: 20px;
     }
 
     /* 共通オーバーレイ */
@@ -155,7 +203,7 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      perspective: 1000px; /* 3D空間（Z軸バウンド・回転）を有効化 */
+      perspective: 1000px;
       overflow: hidden;
     }
 
@@ -196,7 +244,7 @@
       }
     }
 
-    /* アウトアニメーション：X軸を増減させながら回転し、上へフェードアウト */
+    /* アウトアニメーション：X軸を増減させながら上へフェードアウト */
     .preview-container.anim-out {
       animation: swayRotateFloatOut 0.8s ease-in forwards;
     }
@@ -208,23 +256,23 @@
       }
       20% {
         opacity: 0.95;
-        transform: translate(0px, -20px)  scaleX(0.5);
+        transform: translate(0px, -20px) scaleX(0.5);
       }
       30% {
         opacity: 0.9;
-        transform: translate(0px, -30px)  scaleX(0);
+        transform: translate(0px, -30px) scaleX(0);
       }
       55% {
         opacity: 0.65;
-        transform: translate(0px, -110px)  scaleX(1);
+        transform: translate(0px, -110px) scaleX(1);
       }
       80% {
         opacity: 0.3;
-        transform: translate(0px, -220px)  scaleX(0);
+        transform: translate(0px, -220px) scaleX(0);
       }
       100% {
         opacity: 0;
-        transform: translate(0px, -340px)  scaleX(1);
+        transform: translate(0px, -340px) scaleX(1);
       }
     }
 
@@ -245,10 +293,21 @@
       display: inline-block;
     }
 
-    .preview-frame img {
+    .preview-frame canvas {
       display: block;
       width: 280px;
       height: auto;
+      cursor: default;
+      -webkit-touch-callout: default;
+      user-select: auto;
+    }
+
+    .preview-save-note {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: #f4f1ea;
+      letter-spacing: 0.08em;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
     }
 
     /* 投稿モーダル */
@@ -312,12 +371,12 @@
       background-color: #555;
       color: #fff;
     }
-    .btn-cancel:hover { background-color: #666; }
+    .btn-cancel:hover:not(:disabled) { background-color: #666; }
 
     @media (max-width: 400px) {
       .paper-wrapper { width: 300px; height: 460px; }
       .mat { padding: 12px; }
-      .preview-frame img { width: 240px; }
+      .preview-frame canvas { width: 240px; }
     }
   </style>
 </head>
@@ -340,30 +399,20 @@
 
     <div class="control-group">
       <label for="stampName">名前（落款）:</label>
-      <input type="text" id="stampName" maxlength="10" placeholder="最大10文字">
+      <input type="text" id="stampName" maxlength="4" placeholder="例: 山田">
     </div>
-
-    <span class="control-group" style="font-size:0.8rem;color:#e6cfa3;">落款は紙の上でドラッグして移動できます</span>
 
     <button class="btn-undo" id="undoBtn">一つ戻る</button>
     <button class="btn-clear" id="clearBtn">書き直す</button>
     <button class="btn-complete" id="completeBtn">完成</button>
   </div>
 
-  <div class="mat">
-    <div class="paper-wrapper">
-      <canvas id="canvas"></canvas>
-      <div id="stampPreview" class="stamp-preview" aria-label="落款。ドラッグして位置を変更"></div>
-    </div>
-  </div>
+  <p class="stamp-hint" id="stampHint"></p>
 
-  <!-- 落款付き完成品の一瞬プレビュー -->
-  <div class="overlay" id="previewOverlay">
-    <div class="preview-container" id="previewContainer">
-      <div class="preview-label">落款を押印しました</div>
-      <div class="preview-frame">
-        <img id="previewImage" src="" alt="完成作品プレビュー">
-      </div>
+  <div class="mat">
+    <div class="paper-wrapper" id="paperWrapper">
+      <canvas id="canvas"></canvas>
+      <div class="stamp-piece" id="stampPiece" title="ドラッグして位置を調整"></div>
     </div>
   </div>
 
@@ -371,7 +420,7 @@
   <div class="overlay" id="postModal">
     <div class="modal-box">
       <h2>作品を投稿・保存</h2>
-      <p>今年の抱負やひとことを添えて投稿します。<br>画像をGoogleドライブに保存し、名前・ひとこと・画像URLをGoogleフォームに記録します。画像は端末にも保存します。</p>
+      <p>今年の抱負やひとことを添えて投稿します。<br>画像をGoogleドライブに保存し、名前・ひとこと・画像URLをGoogleフォームに記録します。</p>
 
       <div class="modal-field">
         <label for="commentInput">ひとこと（抱負・メッセージ）</label>
@@ -385,26 +434,42 @@
     </div>
   </div>
 
+  <!-- 落款付き完成品のプレビュー -->
+  <div class="overlay" id="previewOverlay">
+    <div class="preview-container" id="previewContainer">
+      <div class="preview-label">完成作品</div>
+      <div class="preview-frame">
+        <canvas id="previewCanvas"></canvas>
+      </div>
+      <p class="preview-save-note">長押しか右クリックで保存</p>
+      <button class="btn-rewrite" id="rewriteBtn">もう一度書く</button>
+    </div>
+  </div>
+
   <script>
     // ==========================================
     // ★ Google Apps Script（GAS）のウェブアプリURLを設定
     // ==========================================
-    const GAS_WEB_APP_URL = 'ここにGASのウェブアプリURLを貼り付け';
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzKBfd9EHP-hGghDPZ8AsYiuv0We9rgXR7Bz4yQULH8nyBF0mjDL5ju-NtZuTfWd7YyPQ/exec';
     // ==========================================
 
+    const paperWrapper = document.getElementById('paperWrapper');
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
+    const previewCanvas = document.getElementById('previewCanvas');
+    const previewCtx = previewCanvas.getContext('2d');
+    const stampPiece = document.getElementById('stampPiece');
+    const stampHint = document.getElementById('stampHint');
     const brushSizeInput = document.getElementById('brushSize');
     const kasureInput = document.getElementById('kasureLevel');
     const stampNameInput = document.getElementById('stampName');
-    const stampPreview = document.getElementById('stampPreview');
     const undoBtn = document.getElementById('undoBtn');
     const clearBtn = document.getElementById('clearBtn');
     const completeBtn = document.getElementById('completeBtn');
 
     const previewOverlay = document.getElementById('previewOverlay');
     const previewContainer = document.getElementById('previewContainer');
-    const previewImage = document.getElementById('previewImage');
+    const rewriteBtn = document.getElementById('rewriteBtn');
     const postModal = document.getElementById('postModal');
     const cancelPostBtn = document.getElementById('cancelPostBtn');
     const submitPostBtn = document.getElementById('submitPostBtn');
@@ -419,17 +484,48 @@
     let lastTime = 0;
     let lastRadius = 0;
     let strokeLength = 0;
-    let history = [];
-    let completedImageDataUrl = '';
+    let snapshots = [];
+    let isRewriting = false;
 
+    // スタンプ位置（paperWrapper内のCSSピクセル座標）
     let stampX = 24;
-    let stampY = 0;
+    let stampY = 410;
     let isDraggingStamp = false;
-    let stampDragOffsetX = 0;
-    let stampDragOffsetY = 0;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
 
     const BRISTLE_COUNT = 32;
     let bristles = [];
+
+    function clampStampPosition() {
+      const pieceRect = stampPiece.getBoundingClientRect();
+      const pw = pieceRect.width || 26;
+      const ph = pieceRect.height || 30;
+      stampX = Math.max(4, Math.min(width - pw - 4, stampX));
+      stampY = Math.max(4, Math.min(height - ph - 4, stampY));
+      stampPiece.style.left = `${stampX}px`;
+      stampPiece.style.top = `${stampY}px`;
+    }
+
+    function syncStampPiece() {
+      const chars = stampNameInput.value.trim().split('').filter(Boolean);
+      if (chars.length === 0) {
+        stampPiece.classList.remove('visible');
+        stampHint.textContent = '';
+        return;
+      }
+
+      stampPiece.innerHTML = '';
+      chars.forEach((char) => {
+        const span = document.createElement('span');
+        span.textContent = char;
+        stampPiece.appendChild(span);
+      });
+
+      stampPiece.classList.add('visible');
+      stampHint.textContent = '半紙の上のスタンプをドラッグして位置を調整できます。';
+      clampStampPosition();
+    }
 
     function createBristles() {
       bristles = [];
@@ -453,32 +549,31 @@
 
       canvas.width = width * dpr;
       canvas.height = height * dpr;
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      stampX = 24;
+      stampY = height - 110;
+      stampPiece.style.left = `${stampX}px`;
+      stampPiece.style.top = `${stampY}px`;
 
       createBristles();
-      stampY = height - getStampHeight() - 24;
-      updateStampPreview();
       fillPaperBackground();
+      snapshots = [];
       saveHistory();
+      syncStampPiece();
     }
 
-    function getStampHeight() {
-      const count = stampNameInput.value.trim().length;
-      return Math.max(38, count * 22 + 10);
-    }
-
-    function updateStampPreview() {
-      const name = stampNameInput.value.trim();
-      stampPreview.textContent = name;
-      stampPreview.style.height = getStampHeight() + 'px';
-      stampPreview.classList.toggle('visible', !!name);
-
-      const maxX = Math.max(0, width - 38);
-      const maxY = Math.max(0, height - getStampHeight());
-      stampX = Math.max(0, Math.min(stampX, maxX));
-      stampY = Math.max(0, Math.min(stampY, maxY));
-      stampPreview.style.left = stampX + 'px';
-      stampPreview.style.top = stampY + 'px';
+    function resetAllWork() {
+      fillPaperBackground();
+      snapshots = [];
+      saveHistory();
+      stampNameInput.value = '';
+      commentInput.value = '';
+      stampX = 24;
+      stampY = height - 110;
+      stampPiece.style.left = `${stampX}px`;
+      stampPiece.style.top = `${stampY}px`;
+      syncStampPiece();
     }
 
     function fillPaperBackground() {
@@ -507,29 +602,63 @@
     }
 
     function saveHistory() {
-      if (history.length > 20) history.shift();
-      history.push(canvas.toDataURL());
+      if (snapshots.length > 20) snapshots.shift();
+      snapshots.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
     }
 
     function undo() {
-      if (history.length <= 1) return;
-      history.pop();
-      const img = new Image();
-      img.src = history[history.length - 1];
-      img.onload = () => {
-        ctx.clearRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
+      if (snapshots.length <= 1) return;
+      snapshots.pop();
+      const prev = snapshots[snapshots.length - 1];
+      ctx.putImageData(prev, 0, 0);
+    }
+
+    function getPointerClientPos(e) {
+      const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      return {
+        clientX: touch ? touch.clientX : e.clientX,
+        clientY: touch ? touch.clientY : e.clientY
       };
     }
 
     function getPos(e) {
       const rect = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const { clientX, clientY } = getPointerClientPos(e);
       return {
         x: clientX - rect.left,
         y: clientY - rect.top
       };
+    }
+
+    function startStampDrag(e) {
+      if (!stampPiece.classList.contains('visible')) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      isDraggingStamp = true;
+      stampPiece.classList.add('dragging');
+
+      const { clientX, clientY } = getPointerClientPos(e);
+      const wrapperRect = paperWrapper.getBoundingClientRect();
+      dragOffsetX = clientX - wrapperRect.left - stampX;
+      dragOffsetY = clientY - wrapperRect.top - stampY;
+    }
+
+    function moveStampDrag(e) {
+      if (!isDraggingStamp) return;
+      e.preventDefault();
+
+      const { clientX, clientY } = getPointerClientPos(e);
+      const wrapperRect = paperWrapper.getBoundingClientRect();
+      stampX = clientX - wrapperRect.left - dragOffsetX;
+      stampY = clientY - wrapperRect.top - dragOffsetY;
+      clampStampPosition();
+    }
+
+    function endStampDrag() {
+      if (!isDraggingStamp) return;
+      isDraggingStamp = false;
+      stampPiece.classList.remove('dragging');
     }
 
     function renderBrushTip(x, y, radius, inkAmount, speed) {
@@ -577,6 +706,7 @@
     }
 
     function startDrawing(e) {
+      if (isDraggingStamp) return;
       isDrawing = true;
       const pos = getPos(e);
       lastX = pos.x;
@@ -591,6 +721,10 @@
     }
 
     function draw(e) {
+      if (isDraggingStamp) {
+        moveStampDrag(e);
+        return;
+      }
       if (!isDrawing) return;
       e.preventDefault();
 
@@ -631,28 +765,28 @@
     }
 
     function stopDrawing() {
+      if (isDraggingStamp) {
+        endStampDrag();
+      }
       if (!isDrawing) return;
       isDrawing = false;
       saveHistory();
     }
 
-    function drawStamp(targetCtx, name) {
-      const trimmedName = name.trim();
-      if (!trimmedName) return;
+    function drawStampOnCanvas(targetCtx) {
+      const chars = stampNameInput.value.trim().split('').filter(Boolean);
+      if (chars.length === 0) return;
 
-      const chars = trimmedName.split('');
-      const stampWidth = 38;
-      const charHeight = 22;
-      const stampHeight = Math.max(38, chars.length * charHeight + 10);
-      const x = stampX;
-      const y = stampY;
+      const stampWidth = 26;
+      const charHeight = 20;
+      const stampHeight = chars.length * charHeight + 10;
 
       targetCtx.save();
       targetCtx.strokeStyle = '#c83c32';
       targetCtx.lineWidth = 2;
       targetCtx.fillStyle = 'rgba(200, 60, 50, 0.08)';
-      targetCtx.strokeRect(x, y, stampWidth, stampHeight);
-      targetCtx.fillRect(x, y, stampWidth, stampHeight);
+      targetCtx.strokeRect(stampX, stampY, stampWidth, stampHeight);
+      targetCtx.fillRect(stampX, stampY, stampWidth, stampHeight);
 
       targetCtx.fillStyle = '#c83c32';
       targetCtx.font = 'bold 16px "Hiragino Mincho ProN", "Yu Mincho", serif';
@@ -660,44 +794,12 @@
       targetCtx.textBaseline = 'middle';
 
       chars.forEach((char, idx) => {
-        targetCtx.fillText(char, x + stampWidth / 2, y + 15 + idx * charHeight);
+        targetCtx.fillText(char, stampX + stampWidth / 2, stampY + 15 + idx * charHeight);
       });
       targetCtx.restore();
     }
 
-    // 落款は一つだけ。プレビューをドラッグして位置を決めます。
-    stampNameInput.addEventListener('input', updateStampPreview);
-
-    stampPreview.addEventListener('pointerdown', (e) => {
-      if (!stampNameInput.value.trim()) return;
-      e.preventDefault();
-      isDraggingStamp = true;
-      stampPreview.classList.add('dragging');
-
-      const rect = canvas.getBoundingClientRect();
-      stampDragOffsetX = e.clientX - rect.left - stampX;
-      stampDragOffsetY = e.clientY - rect.top - stampY;
-      stampPreview.setPointerCapture(e.pointerId);
-    });
-
-    stampPreview.addEventListener('pointermove', (e) => {
-      if (!isDraggingStamp) return;
-      const rect = canvas.getBoundingClientRect();
-      stampX = e.clientX - rect.left - stampDragOffsetX;
-      stampY = e.clientY - rect.top - stampDragOffsetY;
-      updateStampPreview();
-    });
-
-    function stopStampDrag() {
-      if (!isDraggingStamp) return;
-      isDraggingStamp = false;
-      stampPreview.classList.remove('dragging');
-    }
-
-    stampPreview.addEventListener('pointerup', stopStampDrag);
-    stampPreview.addEventListener('pointercancel', stopStampDrag);
-
-    function generateCompletedImage() {
+    function buildExportDataUrl() {
       const exportCanvas = document.createElement('canvas');
       exportCanvas.width = canvas.width;
       exportCanvas.height = canvas.height;
@@ -705,29 +807,41 @@
 
       exportCtx.drawImage(canvas, 0, 0);
       exportCtx.scale(dpr, dpr);
-      drawStamp(exportCtx, stampNameInput.value);
+      drawStampOnCanvas(exportCtx);
 
       return exportCanvas.toDataURL('image/png');
     }
 
-    function downloadLocalImage(dataUrl) {
-      const link = document.createElement('a');
-      link.download = `kakizome_${new Date().getFullYear()}.png`;
-      link.href = dataUrl;
-      link.click();
+    function renderPreviewCanvas() {
+      previewCanvas.width = canvas.width;
+      previewCanvas.height = canvas.height;
+      previewCtx.setTransform(1, 0, 0, 1, 0, 0);
+      previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+      previewCtx.drawImage(canvas, 0, 0);
+
+      previewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawStampOnCanvas(previewCtx);
     }
 
-    async function submitWork(name, comment, imageDataUrl) {
+    function showPreviewWithInAnimation() {
+      renderPreviewCanvas();
+      previewContainer.classList.remove('anim-in', 'anim-out');
+      void previewContainer.offsetWidth;
+      previewContainer.classList.add('anim-in');
+      previewOverlay.classList.add('active');
+    }
+
+    async function submitWork(name, comment) {
       submitPostBtn.disabled = true;
-      submitPostBtn.textContent = '保存・送信中...';
+      submitPostBtn.textContent = '送信中...';
 
       try {
         if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('ここにGAS') || GAS_WEB_APP_URL.includes('YOUR_GAS_SCRIPT_ID')) {
           throw new Error('GAS_WEB_APP_URLが設定されていません。');
         }
 
-        // text/plainにすることで、ブラウザからの事前OPTIONSリクエストを避けます。
-        // no-corsのためGASからの応答本文は読めませんが、送信リクエストは実行されます。
+        const imageDataUrl = buildExportDataUrl();
+
         await fetch(GAS_WEB_APP_URL, {
           method: 'POST',
           mode: 'no-cors',
@@ -739,18 +853,25 @@
           })
         });
 
-        downloadLocalImage(imageDataUrl);
-        alert('投稿データの送信処理を行いました。画像は端末にも保存しました。Googleフォームの回答一覧で記録をご確認ください。');
-        commentInput.value = '';
         postModal.classList.remove('active');
+        showPreviewWithInAnimation();
       } catch (error) {
         console.error('送信エラー:', error);
-        alert('送信を開始できませんでした。通信状態とGAS_WEB_APP_URLを確認してください。画像は送信されていない可能性があります。');
+        alert('送信を開始できませんでした。通信状態とGAS_WEB_APP_URLを確認してください。');
       } finally {
         submitPostBtn.disabled = false;
         submitPostBtn.textContent = '送信して保存';
       }
     }
+
+    stampNameInput.addEventListener('input', syncStampPiece);
+
+    stampPiece.addEventListener('mousedown', startStampDrag);
+    stampPiece.addEventListener('touchstart', startStampDrag, { passive: false });
+    window.addEventListener('mousemove', moveStampDrag, { passive: false });
+    window.addEventListener('touchmove', moveStampDrag, { passive: false });
+    window.addEventListener('mouseup', endStampDrag);
+    window.addEventListener('touchend', endStampDrag);
 
     canvas.addEventListener('mousedown', startDrawing);
     canvas.addEventListener('mousemove', draw);
@@ -764,33 +885,13 @@
 
     clearBtn.addEventListener('click', () => {
       fillPaperBackground();
+      snapshots = [];
       saveHistory();
     });
 
-    // 「完成」ボタンクリック時のアニメーション制御
     completeBtn.addEventListener('click', () => {
-      completedImageDataUrl = generateCompletedImage();
-      previewImage.src = completedImageDataUrl;
-
-      // アニメーションクラスをリセットしてインアニメーションを開始
-      previewContainer.classList.remove('anim-in', 'anim-out');
-      void previewContainer.offsetWidth; // リフローを強制してアニメーションを再始動
-      previewContainer.classList.add('anim-in');
-      previewOverlay.classList.add('active');
-
-      // 1.3秒後（Z軸バウンド完了＋少し鑑賞する時間）にアウトアニメーション開始
-setTimeout(() => {
-        previewContainer.classList.remove('anim-in');
-        previewContainer.classList.add('anim-out');
-      }, 1300);
-
-      // 1.3s + 1.0s = 2.3s 後にオーバーレイを閉じてモーダルを表示
-      setTimeout(() => {
-        previewOverlay.classList.remove('active');
-        previewContainer.classList.remove('anim-out');
-        postModal.classList.add('active');
-        commentInput.focus();
-      }, 2300);
+      postModal.classList.add('active');
+      commentInput.focus();
     });
 
     cancelPostBtn.addEventListener('click', () => {
@@ -800,7 +901,25 @@ setTimeout(() => {
     submitPostBtn.addEventListener('click', () => {
       const name = stampNameInput.value.trim();
       const comment = commentInput.value.trim();
-      submitWork(name, comment, completedImageDataUrl);
+      submitWork(name, comment);
+    });
+
+    rewriteBtn.addEventListener('click', () => {
+      if (isRewriting) return;
+      isRewriting = true;
+      rewriteBtn.disabled = true;
+
+      previewContainer.classList.remove('anim-in');
+      void previewContainer.offsetWidth;
+      previewContainer.classList.add('anim-out');
+
+      setTimeout(() => {
+        resetAllWork();
+        previewOverlay.classList.remove('active');
+        previewContainer.classList.remove('anim-out');
+        rewriteBtn.disabled = false;
+        isRewriting = false;
+      }, 800);
     });
 
     initCanvas();
