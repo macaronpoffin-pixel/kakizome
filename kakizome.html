@@ -866,14 +866,13 @@
           })
         });
 
-        postModal.classList.remove('active');
-        alert('🐈‍⬛に送信しました！');
+postModal.classList.remove('active');
       } catch (error) {
         console.error('送信エラー:', error);
         alert('送信を開始できませんでした。通信状態とGAS_WEB_APP_URLを確認してください。画像は送信されていない可能性があります。');
       } finally {
         submitPostBtn.disabled = false;
-        submitPostBtn.textContent = '送信';
+        submitPostBtn.textContent = '送信する';
       }
     }
 
