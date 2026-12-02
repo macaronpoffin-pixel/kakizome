@@ -484,6 +484,7 @@
     let strokeLength = 0;
     let history = [];
     let completedImageDataUrl = '';
+    let completedImageBlobUrl = '';
     let isRewriting = false;
 
     // スタンプ位置（paperWrapper内のCSSピクセル座標）
@@ -495,6 +496,14 @@
 
     const BRISTLE_COUNT = 32;
     let bristles = [];
+
+    function revokePreviewBlobUrl() {
+      if (completedImageBlobUrl) {
+        URL.revokeObjectURL(completedImageBlobUrl);
+        completedImageBlobUrl = '';
+      }
+      previewImage.removeAttribute('src');
+    }
 
     function clampStampPosition() {
       const pieceRect = stampPiece.getBoundingClientRect();
@@ -569,6 +578,7 @@
       stampNameInput.value = '';
       commentInput.value = '';
       completedImageDataUrl = '';
+      revokePreviewBlobUrl();
       stampX = 24;
       stampY = height - 110;
       stampPiece.style.left = `${stampX}px`;
@@ -803,7 +813,7 @@
       targetCtx.restore();
     }
 
-    function generateCompletedImage() {
+    function createExportCanvas() {
       const exportCanvas = document.createElement('canvas');
       exportCanvas.width = canvas.width;
       exportCanvas.height = canvas.height;
@@ -812,12 +822,26 @@
       exportCtx.drawImage(canvas, 0, 0);
       exportCtx.scale(dpr, dpr);
       drawStampOnCanvas(exportCtx);
-
-      return exportCanvas.toDataURL('image/png');
+      return exportCanvas;
     }
 
-    function showPreviewWithInAnimation(imageDataUrl) {
-      previewImage.src = imageDataUrl;
+    function prepareCompletedOutputs() {
+      revokePreviewBlobUrl();
+      const exportCanvas = createExportCanvas();
+      completedImageDataUrl = exportCanvas.toDataURL('image/png');
+
+      return new Promise((resolve) => {
+        exportCanvas.toBlob((blob) => {
+          if (blob) {
+            completedImageBlobUrl = URL.createObjectURL(blob);
+          }
+          resolve();
+        }, 'image/png');
+      });
+    }
+
+    function showPreviewWithInAnimation() {
+      previewImage.src = completedImageBlobUrl || completedImageDataUrl;
       previewContainer.classList.remove('anim-in', 'anim-out');
       void previewContainer.offsetWidth;
       previewContainer.classList.add('anim-in');
@@ -845,7 +869,7 @@
         });
 
         postModal.classList.remove('active');
-        showPreviewWithInAnimation(imageDataUrl);
+        showPreviewWithInAnimation();
       } catch (error) {
         console.error('送信エラー:', error);
         alert('送信を開始できませんでした。通信状態とGAS_WEB_APP_URLを確認してください。画像は送信されていない可能性があります。');
@@ -880,10 +904,15 @@
       saveHistory();
     });
 
-    completeBtn.addEventListener('click', () => {
-      completedImageDataUrl = generateCompletedImage();
-      postModal.classList.add('active');
-      commentInput.focus();
+    completeBtn.addEventListener('click', async () => {
+      completeBtn.disabled = true;
+      try {
+        await prepareCompletedOutputs();
+        postModal.classList.add('active');
+        commentInput.focus();
+      } finally {
+        completeBtn.disabled = false;
+      }
     });
 
     cancelPostBtn.addEventListener('click', () => {
