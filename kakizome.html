@@ -104,29 +104,29 @@
     .preview-actions {
       margin-top: 16px;
       display: flex;
+      flex-wrap: wrap;
       gap: 12px;
       justify-content: center;
-      flex-wrap: wrap;
     }
 
     .btn-rewrite {
-      background-color: #e6cfa3;
-      color: #24201d;
-      padding: 10px 20px;
-      font-size: 0.95rem;
-    }
-    .btn-rewrite:hover:not(:disabled) {
-      background-color: #f3dfb8;
-    }
-
-    .btn-send-cat {
-      background-color: #c83c32;
+      background-color: #5c534e;
       color: #fff;
       padding: 10px 20px;
       font-size: 0.95rem;
     }
+    .btn-rewrite:hover:not(:disabled) {
+      background-color: #706660;
+    }
+
+    .btn-send-cat {
+      background-color: #e6cfa3;
+      color: #24201d;
+      padding: 10px 22px;
+      font-size: 0.95rem;
+    }
     .btn-send-cat:hover:not(:disabled) {
-      background-color: #e0483d;
+      background-color: #f3dfb8;
     }
 
     .stamp-hint {
@@ -326,7 +326,7 @@
       text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
     }
 
-    /* ひとこと入力モーダル */
+    /* 投稿モーダル */
     .modal-box {
       background: #2b2623;
       border: 1px solid #e6cfa3;
@@ -432,7 +432,7 @@
     </div>
   </div>
 
-  <!-- 1. 落款付き完成品のプレビュー -->
+  <!-- 落款付き完成品のプレビュー -->
   <div class="overlay" id="previewOverlay">
     <div class="preview-container" id="previewContainer">
       <div class="preview-label">完成作品</div>
@@ -442,12 +442,12 @@
       <p class="preview-save-note">長押しか右クリックで保存</p>
       <div class="preview-actions">
         <button class="btn-rewrite" id="rewriteBtn">もう一度書く</button>
-        <button class="btn-send-cat" id="sendCatBtn">🐈‍⬛に送る</button>
+        <button class="btn-send-cat" id="sendToCatBtn">🐈‍⬛に送る</button>
       </div>
     </div>
   </div>
 
-  <!-- 2. ひとこと入力モーダル -->
+  <!-- ひとこと入力＆投稿モーダル -->
   <div class="overlay" id="postModal">
     <div class="modal-box">
       <h2>ひとこと</h2>
@@ -459,8 +459,8 @@
       </div>
 
       <div class="modal-actions">
-        <button class="btn-complete" id="submitPostBtn">送信</button>
         <button class="btn-cancel" id="cancelPostBtn">やめる</button>
+        <button class="btn-complete" id="submitPostBtn">送信</button>
       </div>
     </div>
   </div>
@@ -488,7 +488,7 @@
     const previewContainer = document.getElementById('previewContainer');
     const previewImage = document.getElementById('previewImage');
     const rewriteBtn = document.getElementById('rewriteBtn');
-    const sendCatBtn = document.getElementById('sendCatBtn');
+    const sendToCatBtn = document.getElementById('sendToCatBtn');
     const postModal = document.getElementById('postModal');
     const cancelPostBtn = document.getElementById('cancelPostBtn');
     const submitPostBtn = document.getElementById('submitPostBtn');
@@ -866,7 +866,7 @@
         });
 
         postModal.classList.remove('active');
-        resetAllWork();
+        alert('🐈‍⬛に送信しました！');
       } catch (error) {
         console.error('送信エラー:', error);
         alert('送信を開始できませんでした。通信状態とGAS_WEB_APP_URLを確認してください。画像は送信されていない可能性があります。');
@@ -901,26 +901,22 @@
       saveHistory();
     });
 
-    // 完成ボタンを押したら先に完成プレビューを表示
     completeBtn.addEventListener('click', () => {
       completedImageDataUrl = generateCompletedImage();
       showPreviewWithInAnimation(completedImageDataUrl);
     });
 
-    // プレビューから「🐈‍⬛に送る」を押したらひとこと画面を表示
-    sendCatBtn.addEventListener('click', () => {
+    sendToCatBtn.addEventListener('click', () => {
       previewOverlay.classList.remove('active');
       previewContainer.classList.remove('anim-in', 'anim-out');
       postModal.classList.add('active');
       commentInput.focus();
     });
 
-    // ひとこと画面で「やめる」を押したら閉じる
     cancelPostBtn.addEventListener('click', () => {
       postModal.classList.remove('active');
     });
 
-    // ひとこと画面で「送信」を押したら送信処理
     submitPostBtn.addEventListener('click', () => {
       const name = stampNameInput.value.trim();
       const comment = commentInput.value.trim();
@@ -931,7 +927,7 @@
       if (isRewriting) return;
       isRewriting = true;
       rewriteBtn.disabled = true;
-      sendCatBtn.disabled = true;
+      sendToCatBtn.disabled = true;
 
       previewContainer.classList.remove('anim-in');
       void previewContainer.offsetWidth;
@@ -942,7 +938,7 @@
         previewOverlay.classList.remove('active');
         previewContainer.classList.remove('anim-out');
         rewriteBtn.disabled = false;
-        sendCatBtn.disabled = false;
+        sendToCatBtn.disabled = false;
         isRewriting = false;
       }, 800);
     });
