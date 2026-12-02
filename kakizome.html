@@ -293,11 +293,10 @@
       display: inline-block;
     }
 
-    .preview-frame canvas {
+    .preview-frame img {
       display: block;
       width: 280px;
       height: auto;
-      cursor: default;
       -webkit-touch-callout: default;
       user-select: auto;
     }
@@ -376,7 +375,7 @@
     @media (max-width: 400px) {
       .paper-wrapper { width: 300px; height: 460px; }
       .mat { padding: 12px; }
-      .preview-frame canvas { width: 240px; }
+      .preview-frame img { width: 240px; }
     }
   </style>
 </head>
@@ -420,7 +419,7 @@
   <div class="overlay" id="postModal">
     <div class="modal-box">
       <h2>作品を投稿・保存</h2>
-      <p>今年の抱負やひとことを添えて投稿します。<br>名前とひとことをGoogleフォームに記録します。</p>
+      <p>今年の抱負やひとことを添えて投稿します。<br>画像をGoogleドライブに保存し、名前・ひとこと・画像URLをGoogleフォームに記録します。</p>
 
       <div class="modal-field">
         <label for="commentInput">ひとこと（抱負・メッセージ）</label>
@@ -439,7 +438,7 @@
     <div class="preview-container" id="previewContainer">
       <div class="preview-label">完成作品</div>
       <div class="preview-frame">
-        <canvas id="previewCanvas"></canvas>
+        <img id="previewImage" src="" alt="完成作品プレビュー">
       </div>
       <p class="preview-save-note">長押しか右クリックで保存</p>
       <button class="btn-rewrite" id="rewriteBtn">もう一度書く</button>
@@ -456,8 +455,6 @@
     const paperWrapper = document.getElementById('paperWrapper');
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-    const previewCanvas = document.getElementById('previewCanvas');
-    const previewCtx = previewCanvas.getContext('2d');
     const stampPiece = document.getElementById('stampPiece');
     const stampHint = document.getElementById('stampHint');
     const brushSizeInput = document.getElementById('brushSize');
@@ -469,6 +466,7 @@
 
     const previewOverlay = document.getElementById('previewOverlay');
     const previewContainer = document.getElementById('previewContainer');
+    const previewImage = document.getElementById('previewImage');
     const rewriteBtn = document.getElementById('rewriteBtn');
     const postModal = document.getElementById('postModal');
     const cancelPostBtn = document.getElementById('cancelPostBtn');
@@ -484,7 +482,8 @@
     let lastTime = 0;
     let lastRadius = 0;
     let strokeLength = 0;
-    let snapshots = [];
+    let history = [];
+    let completedImageDataUrl = '';
     let isRewriting = false;
 
     // スタンプ位置（paperWrapper内のCSSピクセル座標）
@@ -558,17 +557,18 @@
 
       createBristles();
       fillPaperBackground();
-      snapshots = [];
+      history = [];
       saveHistory();
       syncStampPiece();
     }
 
     function resetAllWork() {
       fillPaperBackground();
-      snapshots = [];
+      history = [];
       saveHistory();
       stampNameInput.value = '';
       commentInput.value = '';
+      completedImageDataUrl = '';
       stampX = 24;
       stampY = height - 110;
       stampPiece.style.left = `${stampX}px`;
@@ -602,15 +602,19 @@
     }
 
     function saveHistory() {
-      if (snapshots.length > 20) snapshots.shift();
-      snapshots.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      if (history.length > 20) history.shift();
+      history.push(canvas.toDataURL());
     }
 
     function undo() {
-      if (snapshots.length <= 1) return;
-      snapshots.pop();
-      const prev = snapshots[snapshots.length - 1];
-      ctx.putImageData(prev, 0, 0);
+      if (history.length <= 1) return;
+      history.pop();
+      const img = new Image();
+      img.src = history[history.length - 1];
+      img.onload = () => {
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+      };
     }
 
     function getPointerClientPos(e) {
@@ -799,28 +803,30 @@
       targetCtx.restore();
     }
 
-    function renderPreviewCanvas() {
-      previewCanvas.width = canvas.width;
-      previewCanvas.height = canvas.height;
-      previewCtx.setTransform(1, 0, 0, 1, 0, 0);
-      previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
-      previewCtx.drawImage(canvas, 0, 0);
+    function generateCompletedImage() {
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = canvas.width;
+      exportCanvas.height = canvas.height;
+      const exportCtx = exportCanvas.getContext('2d');
 
-      previewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawStampOnCanvas(previewCtx);
+      exportCtx.drawImage(canvas, 0, 0);
+      exportCtx.scale(dpr, dpr);
+      drawStampOnCanvas(exportCtx);
+
+      return exportCanvas.toDataURL('image/png');
     }
 
-    function showPreviewWithInAnimation() {
-      renderPreviewCanvas();
+    function showPreviewWithInAnimation(imageDataUrl) {
+      previewImage.src = imageDataUrl;
       previewContainer.classList.remove('anim-in', 'anim-out');
       void previewContainer.offsetWidth;
       previewContainer.classList.add('anim-in');
       previewOverlay.classList.add('active');
     }
 
-    async function submitWork(name, comment) {
+    async function submitWork(name, comment, imageDataUrl) {
       submitPostBtn.disabled = true;
-      submitPostBtn.textContent = '送信中...';
+      submitPostBtn.textContent = '保存・送信中...';
 
       try {
         if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('ここにGAS') || GAS_WEB_APP_URL.includes('YOUR_GAS_SCRIPT_ID')) {
@@ -833,15 +839,16 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             name: name || '匿名',
-            comment: comment || '（ひとことなし）'
+            comment: comment || '（ひとことなし）',
+            image: imageDataUrl
           })
         });
 
         postModal.classList.remove('active');
-        showPreviewWithInAnimation();
+        showPreviewWithInAnimation(imageDataUrl);
       } catch (error) {
         console.error('送信エラー:', error);
-        alert('送信を開始できませんでした。通信状態とGAS_WEB_APP_URLを確認してください。');
+        alert('送信を開始できませんでした。通信状態とGAS_WEB_APP_URLを確認してください。画像は送信されていない可能性があります。');
       } finally {
         submitPostBtn.disabled = false;
         submitPostBtn.textContent = '送信して保存';
@@ -869,11 +876,12 @@
 
     clearBtn.addEventListener('click', () => {
       fillPaperBackground();
-      snapshots = [];
+      history = [];
       saveHistory();
     });
 
     completeBtn.addEventListener('click', () => {
+      completedImageDataUrl = generateCompletedImage();
       postModal.classList.add('active');
       commentInput.focus();
     });
@@ -885,7 +893,7 @@
     submitPostBtn.addEventListener('click', () => {
       const name = stampNameInput.value.trim();
       const comment = commentInput.value.trim();
-      submitWork(name, comment);
+      submitWork(name, comment, completedImageDataUrl);
     });
 
     rewriteBtn.addEventListener('click', () => {
