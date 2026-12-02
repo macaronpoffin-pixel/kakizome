@@ -420,7 +420,7 @@
   <div class="overlay" id="postModal">
     <div class="modal-box">
       <h2>作品を投稿・保存</h2>
-      <p>今年の抱負やひとことを添えて投稿します。<br>画像をGoogleドライブに保存し、名前・ひとこと・画像URLをGoogleフォームに記録します。</p>
+      <p>今年の抱負やひとことを添えて投稿します。<br>名前とひとことをGoogleフォームに記録します。</p>
 
       <div class="modal-field">
         <label for="commentInput">ひとこと（抱負・メッセージ）</label>
@@ -799,19 +799,6 @@
       targetCtx.restore();
     }
 
-    function buildExportDataUrl() {
-      const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = canvas.width;
-      exportCanvas.height = canvas.height;
-      const exportCtx = exportCanvas.getContext('2d');
-
-      exportCtx.drawImage(canvas, 0, 0);
-      exportCtx.scale(dpr, dpr);
-      drawStampOnCanvas(exportCtx);
-
-      return exportCanvas.toDataURL('image/png');
-    }
-
     function renderPreviewCanvas() {
       previewCanvas.width = canvas.width;
       previewCanvas.height = canvas.height;
@@ -840,16 +827,13 @@
           throw new Error('GAS_WEB_APP_URLが設定されていません。');
         }
 
-        const imageDataUrl = buildExportDataUrl();
-
         await fetch(GAS_WEB_APP_URL, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             name: name || '匿名',
-            comment: comment || '（ひとことなし）',
-            image: imageDataUrl
+            comment: comment || '（ひとことなし）'
           })
         });
 
