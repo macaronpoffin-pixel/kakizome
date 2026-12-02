@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>デジタル書き初め</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+      background-color: #24201d;
+      background-image: radial-gradient(#36302c 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #f4f1ea;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px 10px;
+      user-select: none;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      letter-spacing: 0.3em;
+      color: #e6cfa3;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 12px 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(230, 207, 163, 0.2);
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+    }
+
+    input[type="range"] {
+      accent-color: #c83c32;
+      cursor: pointer;
+    }
+
+    input[type="text"] {
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid #888;
+      background: #fdfbf7;
+      color: #222;
+      font-family: inherit;
+      width: 100px;
+    }
+
+    button {
+      font-family: inherit;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+
+    .btn-undo { background-color: #5c534e; color: #fff; }
+    .btn-undo:hover { background-color: #706660; }
+
+    .btn-clear { background-color: #444; color: #fff; }
+    .btn-clear:hover { background-color: #555; }
+
+    .btn-save { background-color: #c83c32; color: #fff; }
+    .btn-save:hover { background-color: #e0483d; }
+
+    .mat {
+      background-color: #14211b;
+      padding: 18px;
+      border-radius: 4px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75);
+      border: 2px solid #2a3d34;
+    }
+
+    .paper-wrapper {
+      position: relative;
+      width: 340px;
+      height: 520px;
+      background-color: #fbf8f1;
+      box-shadow: inset 0 0 25px rgba(200, 190, 170, 0.45);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    @media (max-width: 400px) {
+      .paper-wrapper { width: 300px; height: 460px; }
+      .mat { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>書き初め</h1>
+  </header>
+
+  <div class="controls">
+    <div class="control-group">
+      <label for="brushSize">筆の太さ:</label>
+      <input type="range" id="brushSize" min="10" max="46" value="24">
+    </div>
+
+    <div class="control-group">
+      <label for="kasureLevel">かすれ具合:</label>
+      <input type="range" id="kasureLevel" min="0" max="100" value="35">
+    </div>
+
+    <div class="control-group">
+      <label for="stampName">落款:</label>
+      <input type="text" id="stampName" maxlength="4" placeholder="例: 山田">
+    </div>
+
+    <button class="btn-undo" id="undoBtn">一つ戻る</button>
+    <button class="btn-clear" id="clearBtn">書き直す</button>
+    <button class="btn-save" id="saveBtn">画像保存</button>
+  </div>
+
+  <div class="mat">
+    <div class="paper-wrapper">
+      <canvas id="canvas"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const brushSizeInput = document.getElementById('brushSize');
+    const kasureInput = document.getElementById('kasureLevel');
+    const stampNameInput = document.getElementById('stampName');
+    const undoBtn = document.getElementById('undoBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const saveBtn = document.getElementById('saveBtn');
+
+    const dpr = window.devicePixelRatio || 1;
+    let width, height;
+
+    let isDrawing = false;
+    let lastX = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let lastRadius = 0;
+    let strokeLength = 0;
+    let history = [];
+
+    // 筆の毛束（ブリッスル）データ
+    const BRISTLE_COUNT = 32;
+    let bristles = [];
+
+    function createBristles() {
+      bristles = [];
+      for (let i = 0; i < BRISTLE_COUNT; i++) {
+        // 外縁部に毛先を配置して自然な輪郭を作る
+        const r = 0.25 + Math.pow(Math.random(), 0.8) * 0.75;
+        const angle = (i / BRISTLE_COUNT) * Math.PI * 2 + (Math.random() * 0.3);
+        bristles.push({
+          ox: Math.cos(angle) * r,
+          oy: Math.sin(angle) * r,
+          distFromCenter: r,
+          thickness: 0.75 + Math.random() * 0.45,
+          // 外側の毛ほどかすれやすく、内側はインクを保持しやすい
+          inkCapacity: 0.55 + (1 - r) * 0.45 + Math.random() * 0.15
+        });
+      }
+    }
+
+    function initCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.scale(dpr, dpr);
+
+      createBristles();
+      fillPaperBackground();
+      saveHistory();
+    }
+
+    function fillPaperBackground() {
+      ctx.fillStyle = '#fbf8f1';
+      ctx.fillRect(0, 0, width, height);
+
+      // さりげない和紙の繊維テクスチャ
+      ctx.save();
+      ctx.strokeStyle = 'rgba(215, 205, 185, 0.22)';
+      ctx.lineWidth = 0.6;
+      for (let i = 0; i < 380; i++) {
+        const fx = Math.random() * width;
+        const fy = Math.random() * height;
+        const len = 4 + Math.random() * 10;
+        const ang = Math.random() * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.quadraticCurveTo(
+          fx + Math.cos(ang + 0.3) * (len * 0.5),
+          fy + Math.sin(ang + 0.3) * (len * 0.5),
+          fx + Math.cos(ang) * len,
+          fy + Math.sin(ang) * len
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function saveHistory() {
+      if (history.length > 20) history.shift();
+      history.push(canvas.toDataURL());
+    }
+
+    function undo() {
+      if (history.length <= 1) return;
+      history.pop();
+      const img = new Image();
+      img.src = history[history.length - 1];
+      img.onload = () => {
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+      };
+    }
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    // 1スタンプ分の描画（しっかりした芯 ＋ 毛束の質感）
+    function renderBrushTip(x, y, radius, inkAmount, speed) {
+      const kasureFactor = Number(kasureInput.value) / 100;
+
+      // 1. 「止め」の箇所でのほのかな墨のにじみ
+      if (speed < 0.22) {
+        const bleedAlpha = (0.22 - speed) * 0.07 * inkAmount;
+        ctx.fillStyle = `rgba(20, 20, 22, ${bleedAlpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. 筆の「芯（コア）」を描画：速く大きくかすれる時以外はしっかり黒く描く
+      const coreFade = Math.max(0, (speed - 0.7) * 0.6 * kasureFactor);
+      const coreAlpha = Math.max(0.15, (0.85 * inkAmount) - coreFade);
+      const coreRadius = radius * (0.68 - coreFade * 0.25);
+
+      if (coreRadius > 0.5) {
+        ctx.fillStyle = `rgba(18, 18, 20, ${coreAlpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, coreRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. 外周の「毛束（ブリッスル）」を描画：輪郭と払いのかすれを作る
+      for (let i = 0; i < bristles.length; i++) {
+        const b = bristles[i];
+
+        // ゆっくり書いている時はかすれず、速い払い・墨切れ時のみかすれる
+        const speedFactor = Math.max(0, speed - 0.25) * 0.42;
+        const dryThreshold = (speedFactor + (1 - inkAmount) * 0.45) * (kasureFactor * 1.3);
+
+        if (b.inkCapacity < dryThreshold && Math.random() > 0.35) {
+          continue;
+        }
+
+        const bx = x + b.ox * radius;
+        const by = y + b.oy * radius;
+        const bRadius = Math.max(0.7, (radius / 4.2) * b.thickness);
+
+        const alpha = Math.min(0.9, (0.45 + inkAmount * 0.45) * (1 - b.distFromCenter * 0.2));
+        ctx.fillStyle = `rgba(18, 18, 20, ${alpha})`;
+
+        ctx.beginPath();
+        ctx.arc(bx, by, bRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function startDrawing(e) {
+      isDrawing = true;
+      const pos = getPos(e);
+      lastX = pos.x;
+      lastY = pos.y;
+      lastTime = Date.now();
+      strokeLength = 0;
+
+      const baseRadius = Number(brushSizeInput.value) / 2;
+      lastRadius = baseRadius * 0.85;
+
+      renderBrushTip(lastX, lastY, lastRadius, 1.0, 0.05);
+    }
+
+    function draw(e) {
+      if (!isDrawing) return;
+      e.preventDefault();
+
+      const pos = getPos(e);
+      const currentTime = Date.now();
+      const dt = Math.max(currentTime - lastTime, 1);
+      const dx = pos.x - lastX;
+      const dy = pos.y - lastY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 0.5) return;
+
+      strokeLength += dist;
+      const speed = dist / dt;
+      const baseRadius = Number(brushSizeInput.value) / 2;
+
+      const minRadius = baseRadius * 0.16;
+      const maxRadius = baseRadius * 1.15;
+      let targetRadius = maxRadius - (speed * baseRadius * 0.38);
+      targetRadius = Math.max(minRadius, Math.min(maxRadius, targetRadius));
+
+      const currentRadius = lastRadius * 0.72 + targetRadius * 0.28;
+
+      // 墨の減り方を緩やかに調整（一筆が長くても途中から極端に薄くならない）
+      const inkAmount = Math.max(0.55, 1.0 - (strokeLength / 2600));
+
+      const steps = Math.max(Math.ceil(dist / 1.2), 1);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const ix = lastX + dx * t;
+        const iy = lastY + dy * t;
+        const ir = lastRadius + (currentRadius - lastRadius) * t;
+        renderBrushTip(ix, iy, ir, inkAmount, speed);
+      }
+
+      lastX = pos.x;
+      lastY = pos.y;
+      lastTime = currentTime;
+      lastRadius = currentRadius;
+    }
+
+    function stopDrawing() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      saveHistory();
+    }
+
+    function drawStamp(targetCtx, name) {
+      if (!name.trim()) return;
+      const chars = name.trim().split('');
+      const stampWidth = 26;
+      const charHeight = 20;
+      const stampHeight = chars.length * charHeight + 10;
+      const x = 24;
+      const y = height - stampHeight - 24;
+
+      targetCtx.save();
+      targetCtx.strokeStyle = '#c83c32';
+      targetCtx.lineWidth = 2;
+      targetCtx.fillStyle = 'rgba(200, 60, 50, 0.08)';
+      targetCtx.strokeRect(x, y, stampWidth, stampHeight);
+      targetCtx.fillRect(x, y, stampWidth, stampHeight);
+
+      targetCtx.fillStyle = '#c83c32';
+      targetCtx.font = 'bold 16px "Hiragino Mincho ProN", "Yu Mincho", serif';
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+
+      chars.forEach((char, idx) => {
+        targetCtx.fillText(char, x + stampWidth / 2, y + 15 + idx * charHeight);
+      });
+      targetCtx.restore();
+    }
+
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mousemove', draw);
+    window.addEventListener('mouseup', stopDrawing);
+
+    canvas.addEventListener('touchstart', startDrawing, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    window.addEventListener('touchend', stopDrawing);
+
+    undoBtn.addEventListener('click', undo);
+
+    clearBtn.addEventListener('click', () => {
+      fillPaperBackground();
+      saveHistory();
+    });
+
+    saveBtn.addEventListener('click', () => {
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = canvas.width;
+      exportCanvas.height = canvas.height;
+      const exportCtx = exportCanvas.getContext('2d');
+
+      exportCtx.drawImage(canvas, 0, 0);
+      exportCtx.scale(dpr, dpr);
+      drawStamp(exportCtx, stampNameInput.value);
+
+      const link = document.createElement('a');
+      link.download = `kakizome_${new Date().getFullYear()}.png`;
+      link.href = exportCanvas.toDataURL('image/png');
+      link.click();
+    });
+
+    initCanvas();
+  </script>
+</body>
+</html>
