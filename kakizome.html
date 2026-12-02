@@ -419,7 +419,7 @@
   <div class="overlay" id="postModal">
     <div class="modal-box">
       <h2>作品を投稿・保存</h2>
-      <p>今年の抱負やひとことを添えて投稿します。<br>画像をGoogleドライブに保存し、名前・ひとこと・画像URLをGoogleフォームに記録します。画像は端末にも保存します。</p>
+      <p>今年の抱負やひとことを添えて投稿します。<br>画像をGoogleドライブに保存し、名前・ひとこと・画像URLをGoogleフォームに記録します。</p>
 
       <div class="modal-field">
         <label for="commentInput">ひとこと（抱負・メッセージ）</label>
@@ -816,13 +816,6 @@
       return exportCanvas.toDataURL('image/png');
     }
 
-    function downloadLocalImage(dataUrl) {
-      const link = document.createElement('a');
-      link.download = `kakizome_${new Date().getFullYear()}.png`;
-      link.href = dataUrl;
-      link.click();
-    }
-
     function showPreviewWithInAnimation(imageDataUrl) {
       previewImage.src = imageDataUrl;
       previewContainer.classList.remove('anim-in', 'anim-out');
@@ -833,7 +826,7 @@
 
     async function submitWork(name, comment, imageDataUrl) {
       submitPostBtn.disabled = true;
-      submitPostBtn.textContent = '保存・送信中...';
+      submitPostBtn.textContent = '送信中...';
 
       try {
         if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('ここにGAS') || GAS_WEB_APP_URL.includes('YOUR_GAS_SCRIPT_ID')) {
@@ -851,7 +844,6 @@
           })
         });
 
-        downloadLocalImage(imageDataUrl);
         postModal.classList.remove('active');
         showPreviewWithInAnimation(imageDataUrl);
       } catch (error) {
