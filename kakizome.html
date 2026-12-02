@@ -101,15 +101,32 @@
     .btn-complete { background-color: #c83c32; color: #fff; }
     .btn-complete:hover:not(:disabled) { background-color: #e0483d; }
 
-    .btn-rewrite {
+    .preview-actions {
       margin-top: 16px;
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-rewrite {
       background-color: #e6cfa3;
       color: #24201d;
-      padding: 10px 24px;
+      padding: 10px 20px;
       font-size: 0.95rem;
     }
     .btn-rewrite:hover:not(:disabled) {
       background-color: #f3dfb8;
+    }
+
+    .btn-send-cat {
+      background-color: #c83c32;
+      color: #fff;
+      padding: 10px 20px;
+      font-size: 0.95rem;
+    }
+    .btn-send-cat:hover:not(:disabled) {
+      background-color: #e0483d;
     }
 
     .stamp-hint {
@@ -309,7 +326,7 @@
       text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
     }
 
-    /* 投稿モーダル */
+    /* ひとこと入力モーダル */
     .modal-box {
       background: #2b2623;
       border: 1px solid #e6cfa3;
@@ -415,25 +432,7 @@
     </div>
   </div>
 
-  <!-- ひとこと入力＆投稿モーダル -->
-  <div class="overlay" id="postModal">
-    <div class="modal-box">
-      <h2>作品を投稿・保存</h2>
-      <p>今年の抱負やひとことを添えて投稿します。<br>画像をGoogleドライブに保存し、名前・ひとこと・画像URLをGoogleフォームに記録します。</p>
-
-      <div class="modal-field">
-        <label for="commentInput">ひとこと（抱負・メッセージ）</label>
-        <textarea id="commentInput" placeholder="例：今年は新しいことに挑戦します！"></textarea>
-      </div>
-
-      <div class="modal-actions">
-        <button class="btn-cancel" id="cancelPostBtn">書き直す</button>
-        <button class="btn-complete" id="submitPostBtn">送信して保存</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 落款付き完成品のプレビュー -->
+  <!-- 1. 落款付き完成品のプレビュー -->
   <div class="overlay" id="previewOverlay">
     <div class="preview-container" id="previewContainer">
       <div class="preview-label">完成作品</div>
@@ -441,7 +440,28 @@
         <img id="previewImage" src="" alt="完成作品プレビュー">
       </div>
       <p class="preview-save-note">長押しか右クリックで保存</p>
-      <button class="btn-rewrite" id="rewriteBtn">もう一度書く</button>
+      <div class="preview-actions">
+        <button class="btn-rewrite" id="rewriteBtn">もう一度書く</button>
+        <button class="btn-send-cat" id="sendCatBtn">🐈‍⬛に送る</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. ひとこと入力モーダル -->
+  <div class="overlay" id="postModal">
+    <div class="modal-box">
+      <h2>ひとこと</h2>
+      <p>今年の抱負やひとことを添えて🐈‍⬛に送ります。<br>画像をGoogleドライブに保存し、名前・ひとこと・画像URLをGoogleフォームに記録します。</p>
+
+      <div class="modal-field">
+        <label for="commentInput">ひとこと（抱負・メッセージ）</label>
+        <textarea id="commentInput" placeholder="例：今年は新しいことに挑戦します！"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-complete" id="submitPostBtn">送信</button>
+        <button class="btn-cancel" id="cancelPostBtn">やめる</button>
+      </div>
     </div>
   </div>
 
@@ -468,6 +488,7 @@
     const previewContainer = document.getElementById('previewContainer');
     const previewImage = document.getElementById('previewImage');
     const rewriteBtn = document.getElementById('rewriteBtn');
+    const sendCatBtn = document.getElementById('sendCatBtn');
     const postModal = document.getElementById('postModal');
     const cancelPostBtn = document.getElementById('cancelPostBtn');
     const submitPostBtn = document.getElementById('submitPostBtn');
@@ -826,7 +847,7 @@
 
     async function submitWork(name, comment, imageDataUrl) {
       submitPostBtn.disabled = true;
-      submitPostBtn.textContent = '保存・送信中...';
+      submitPostBtn.textContent = '送信中...';
 
       try {
         if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('ここにGAS') || GAS_WEB_APP_URL.includes('YOUR_GAS_SCRIPT_ID')) {
@@ -845,13 +866,13 @@
         });
 
         postModal.classList.remove('active');
-        showPreviewWithInAnimation(imageDataUrl);
+        resetAllWork();
       } catch (error) {
         console.error('送信エラー:', error);
         alert('送信を開始できませんでした。通信状態とGAS_WEB_APP_URLを確認してください。画像は送信されていない可能性があります。');
       } finally {
         submitPostBtn.disabled = false;
-        submitPostBtn.textContent = '送信して保存';
+        submitPostBtn.textContent = '送信';
       }
     }
 
@@ -880,16 +901,26 @@
       saveHistory();
     });
 
+    // 完成ボタンを押したら先に完成プレビューを表示
     completeBtn.addEventListener('click', () => {
       completedImageDataUrl = generateCompletedImage();
+      showPreviewWithInAnimation(completedImageDataUrl);
+    });
+
+    // プレビューから「🐈‍⬛に送る」を押したらひとこと画面を表示
+    sendCatBtn.addEventListener('click', () => {
+      previewOverlay.classList.remove('active');
+      previewContainer.classList.remove('anim-in', 'anim-out');
       postModal.classList.add('active');
       commentInput.focus();
     });
 
+    // ひとこと画面で「やめる」を押したら閉じる
     cancelPostBtn.addEventListener('click', () => {
       postModal.classList.remove('active');
     });
 
+    // ひとこと画面で「送信」を押したら送信処理
     submitPostBtn.addEventListener('click', () => {
       const name = stampNameInput.value.trim();
       const comment = commentInput.value.trim();
@@ -900,6 +931,7 @@
       if (isRewriting) return;
       isRewriting = true;
       rewriteBtn.disabled = true;
+      sendCatBtn.disabled = true;
 
       previewContainer.classList.remove('anim-in');
       void previewContainer.offsetWidth;
@@ -910,6 +942,7 @@
         previewOverlay.classList.remove('active');
         previewContainer.classList.remove('anim-out');
         rewriteBtn.disabled = false;
+        sendCatBtn.disabled = false;
         isRewriting = false;
       }, 800);
     });
