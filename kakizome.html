@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>デジタル書き初め</title>
   <style>
-    * {
+- {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -63,13 +63,16 @@
       cursor: pointer;
     }
 
-    input[type="text"] {
+    input[type="text"], textarea {
       padding: 6px 10px;
       border-radius: 4px;
       border: 1px solid #888;
       background: #fdfbf7;
       color: #222;
       font-family: inherit;
+    }
+
+    input[type="text"] {
       width: 100px;
     }
 
@@ -90,8 +93,8 @@
     .btn-clear { background-color: #444; color: #fff; }
     .btn-clear:hover { background-color: #555; }
 
-    .btn-save { background-color: #c83c32; color: #fff; }
-    .btn-save:hover { background-color: #e0483d; }
+    .btn-complete { background-color: #c83c32; color: #fff; }
+    .btn-complete:hover { background-color: #e0483d; }
 
     .mat {
       background-color: #14211b;
@@ -117,9 +120,181 @@
       touch-action: none;
     }
 
+    /* 共通オーバーレイ */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      perspective: 1000px; /* 3D空間（Z軸バウンド・回転）を有効化 */
+      overflow: hidden;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    /* プレビューコンテナ */
+    .preview-container {
+      text-align: center;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+    }
+
+    /* インアニメーション：Z軸方向・スケールでバウンドして登場 */
+    .preview-container.anim-in {
+      animation: bounceZIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes bounceZIn {
+      0% {
+        opacity: 0;
+        transform: translateZ(-500px) scale(0.3);
+      }
+      30% {
+        opacity: 1;
+        transform: translateZ(90px) scale(1.14);
+      }
+      50% {
+        transform: translateZ(-30px) scale(0.95);
+      }
+      75% {
+        transform: translateZ(15px) scale(1.01);
+      }
+      100% {
+        opacity: 1;
+        transform: translateZ(0px) scale(1);
+      }
+    }
+
+    /* アウトアニメーション：X軸を増減させながら回転し、上へフェードアウト */
+    .preview-container.anim-out {
+      animation: swayRotateFloatOut 0.8s ease-in forwards;
+    }
+
+    @keyframes swayRotateFloatOut {
+      0% {
+        opacity: 1;
+        transform: translate(0px, 0px) rotate(0deg) scale(1);
+      }
+      20% {
+        opacity: 0.95;
+        transform: translate(0px, -20px)  scaleX(0.5);
+      }
+      30% {
+        opacity: 0.9;
+        transform: translate(0px, -30px)  scaleX(0);
+      }
+      55% {
+        opacity: 0.65;
+        transform: translate(0px, -110px)  scaleX(1);
+      }
+      80% {
+        opacity: 0.3;
+        transform: translate(0px, -220px)  scaleX(0);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(0px, -340px)  scaleX(1);
+      }
+    }
+
+    .preview-label {
+      color: #e6cfa3;
+      font-size: 1.2rem;
+      letter-spacing: 0.2em;
+      margin-bottom: 12px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    .preview-frame {
+      background-color: #14211b;
+      padding: 14px;
+      border-radius: 4px;
+      border: 2px solid #e6cfa3;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.9);
+      display: inline-block;
+    }
+
+    .preview-frame img {
+      display: block;
+      width: 280px;
+      height: auto;
+    }
+
+    /* 投稿モーダル */
+    .modal-box {
+      background: #2b2623;
+      border: 1px solid #e6cfa3;
+      border-radius: 8px;
+      padding: 24px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+      text-align: center;
+      animation: modalFadeIn 0.3s ease-out forwards;
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-box h2 {
+      font-size: 1.3rem;
+      color: #e6cfa3;
+      margin-bottom: 12px;
+      letter-spacing: 0.1em;
+    }
+
+    .modal-box p {
+      font-size: 0.85rem;
+      color: #d6cfc7;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .modal-field {
+      text-align: left;
+      margin-bottom: 16px;
+    }
+
+    .modal-field label {
+      display: block;
+      font-size: 0.9rem;
+      margin-bottom: 6px;
+      color: #e6cfa3;
+    }
+
+    .modal-field textarea {
+      width: 100%;
+      height: 80px;
+      resize: none;
+      font-size: 0.95rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+    }
+
+    .btn-cancel {
+      background-color: #555;
+      color: #fff;
+    }
+    .btn-cancel:hover { background-color: #666; }
+
     @media (max-width: 400px) {
       .paper-wrapper { width: 300px; height: 460px; }
       .mat { padding: 12px; }
+      .preview-frame img { width: 240px; }
     }
   </style>
 </head>
@@ -141,13 +316,13 @@
     </div>
 
     <div class="control-group">
-      <label for="stampName">落款:</label>
+      <label for="stampName">名前（落款）:</label>
       <input type="text" id="stampName" maxlength="4" placeholder="例: 山田">
     </div>
 
     <button class="btn-undo" id="undoBtn">一つ戻る</button>
     <button class="btn-clear" id="clearBtn">書き直す</button>
-    <button class="btn-save" id="saveBtn">画像保存</button>
+    <button class="btn-complete" id="completeBtn">完成</button>
   </div>
 
   <div class="mat">
@@ -156,7 +331,56 @@
     </div>
   </div>
 
+  <!-- 落款付き完成品の一瞬プレビュー -->
+  <div class="overlay" id="previewOverlay">
+    <div class="preview-container" id="previewContainer">
+      <div class="preview-label">落款を押印しました</div>
+      <div class="preview-frame">
+        <img id="previewImage" src="" alt="完成作品プレビュー">
+      </div>
+    </div>
+  </div>
+
+  <!-- ひとこと入力＆投稿モーダル -->
+  <div class="overlay" id="postModal">
+    <div class="modal-box">
+      <h2>作品を投稿・保存</h2>
+      <p>今年の抱負やひとことを添えて投稿します。<br>Googleフォームへ記録し、画像を端末にも保存します。</p>
+
+      <div class="modal-field">
+        <label for="commentInput">ひとこと（抱負・メッセージ）</label>
+        <textarea id="commentInput" placeholder="例：今年は新しいことに挑戦します！"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" id="cancelPostBtn">書き直す</button>
+        <button class="btn-complete" id="submitPostBtn">送信して保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 保存完了＆画像確認モーダル -->
+  <div class="overlay" id="savedModal">
+    <div class="modal-box">
+      <h2>保存が完了しました</h2>
+      <p>Googleフォームへの記録が完了しました。<br>画像が保存されない場合は、画像を長押しして保存してください。</p>
+      <div class="preview-frame" style="margin-bottom: 16px;">
+        <img id="savedPreviewImage" src="" alt="保存された書き初め画像" style="width: 200px; height: auto;">
+      </div>
+      <div class="modal-actions" style="justify-content: center; flex-wrap: wrap;">
+        <button class="btn-undo" id="redownloadBtn">もう一度保存</button>
+        <button class="btn-complete" id="closeSavedModalBtn">続けて書く</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    // ==========================================
+    // ★ Google Apps Script（GAS）のウェブアプリURLを設定
+    // ==========================================
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyjQMzvUEyrk61c5YqWrVVdJm4PYi_ldNYuBW-0dE-7qrn6m990QyIvC8klUR5wzK9Q/exec';
+    // ==========================================
+
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
     const brushSizeInput = document.getElementById('brushSize');
@@ -164,7 +388,20 @@
     const stampNameInput = document.getElementById('stampName');
     const undoBtn = document.getElementById('undoBtn');
     const clearBtn = document.getElementById('clearBtn');
-    const saveBtn = document.getElementById('saveBtn');
+    const completeBtn = document.getElementById('completeBtn');
+
+    const previewOverlay = document.getElementById('previewOverlay');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewImage = document.getElementById('previewImage');
+    const postModal = document.getElementById('postModal');
+    const cancelPostBtn = document.getElementById('cancelPostBtn');
+    const submitPostBtn = document.getElementById('submitPostBtn');
+    const commentInput = document.getElementById('commentInput');
+
+    const savedModal = document.getElementById('savedModal');
+    const savedPreviewImage = document.getElementById('savedPreviewImage');
+    const redownloadBtn = document.getElementById('redownloadBtn');
+    const closeSavedModalBtn = document.getElementById('closeSavedModalBtn');
 
     const dpr = window.devicePixelRatio || 1;
     let width, height;
@@ -176,15 +413,14 @@
     let lastRadius = 0;
     let strokeLength = 0;
     let history = [];
+    let completedImageDataUrl = '';
 
-    // 筆の毛束（ブリッスル）データ
     const BRISTLE_COUNT = 32;
     let bristles = [];
 
     function createBristles() {
       bristles = [];
       for (let i = 0; i < BRISTLE_COUNT; i++) {
-        // 外縁部に毛先を配置して自然な輪郭を作る
         const r = 0.25 + Math.pow(Math.random(), 0.8) * 0.75;
         const angle = (i / BRISTLE_COUNT) * Math.PI * 2 + (Math.random() * 0.3);
         bristles.push({
@@ -192,7 +428,6 @@
           oy: Math.sin(angle) * r,
           distFromCenter: r,
           thickness: 0.75 + Math.random() * 0.45,
-          // 外側の毛ほどかすれやすく、内側はインクを保持しやすい
           inkCapacity: 0.55 + (1 - r) * 0.45 + Math.random() * 0.15
         });
       }
@@ -216,7 +451,6 @@
       ctx.fillStyle = '#fbf8f1';
       ctx.fillRect(0, 0, width, height);
 
-      // さりげない和紙の繊維テクスチャ
       ctx.save();
       ctx.strokeStyle = 'rgba(215, 205, 185, 0.22)';
       ctx.lineWidth = 0.6;
@@ -264,11 +498,9 @@
       };
     }
 
-    // 1スタンプ分の描画（しっかりした芯 ＋ 毛束の質感）
     function renderBrushTip(x, y, radius, inkAmount, speed) {
       const kasureFactor = Number(kasureInput.value) / 100;
 
-      // 1. 「止め」の箇所でのほのかな墨のにじみ
       if (speed < 0.22) {
         const bleedAlpha = (0.22 - speed) * 0.07 * inkAmount;
         ctx.fillStyle = `rgba(20, 20, 22, ${bleedAlpha})`;
@@ -277,7 +509,6 @@
         ctx.fill();
       }
 
-      // 2. 筆の「芯（コア）」を描画：速く大きくかすれる時以外はしっかり黒く描く
       const coreFade = Math.max(0, (speed - 0.7) * 0.6 * kasureFactor);
       const coreAlpha = Math.max(0.15, (0.85 * inkAmount) - coreFade);
       const coreRadius = radius * (0.68 - coreFade * 0.25);
@@ -289,11 +520,8 @@
         ctx.fill();
       }
 
-      // 3. 外周の「毛束（ブリッスル）」を描画：輪郭と払いのかすれを作る
       for (let i = 0; i < bristles.length; i++) {
         const b = bristles[i];
-
-        // ゆっくり書いている時はかすれず、速い払い・墨切れ時のみかすれる
         const speedFactor = Math.max(0, speed - 0.25) * 0.42;
         const dryThreshold = (speedFactor + (1 - inkAmount) * 0.45) * (kasureFactor * 1.3);
 
@@ -351,8 +579,6 @@
       targetRadius = Math.max(minRadius, Math.min(maxRadius, targetRadius));
 
       const currentRadius = lastRadius * 0.72 + targetRadius * 0.28;
-
-      // 墨の減り方を緩やかに調整（一筆が長くても途中から極端に薄くならない）
       const inkAmount = Math.max(0.55, 1.0 - (strokeLength / 2600));
 
       const steps = Math.max(Math.ceil(dist / 1.2), 1);
@@ -403,6 +629,65 @@
       targetCtx.restore();
     }
 
+    function generateCompletedImage() {
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = canvas.width;
+      exportCanvas.height = canvas.height;
+      const exportCtx = exportCanvas.getContext('2d');
+
+      exportCtx.drawImage(canvas, 0, 0);
+      exportCtx.scale(dpr, dpr);
+      drawStamp(exportCtx, stampNameInput.value);
+
+      return exportCanvas.toDataURL('image/png');
+    }
+
+    function downloadLocalImage(dataUrl) {
+      const link = document.createElement('a');
+      link.download = `kakizome_${new Date().getFullYear()}.png`;
+      link.href = dataUrl;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function submitWork(name, comment, imageDataUrl) {
+      submitPostBtn.disabled = true;
+      submitPostBtn.textContent = '保存・送信中...';
+
+      try {
+        if (GAS_WEB_APP_URL && !GAS_WEB_APP_URL.includes('YOUR_GAS_SCRIPT_ID')) {
+          await fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              name: name || '匿名',
+              comment: comment || '（ひとことなし）',
+              image: imageDataUrl
+            })
+          });
+        }
+      } catch (error) {
+        console.error('送信エラー:', error);
+      } finally {
+        postModal.classList.remove('active');
+        savedPreviewImage.src = imageDataUrl;
+        savedModal.classList.add('active');
+
+        setTimeout(() => {
+          downloadLocalImage(imageDataUrl);
+        }, 250);
+
+        submitPostBtn.disabled = false;
+        submitPostBtn.textContent = '送信して保存';
+        commentInput.value = '';
+      }
+    }
+
     canvas.addEventListener('mousedown', startDrawing);
     canvas.addEventListener('mousemove', draw);
     window.addEventListener('mouseup', stopDrawing);
@@ -418,20 +703,50 @@
       saveHistory();
     });
 
-    saveBtn.addEventListener('click', () => {
-      const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = canvas.width;
-      exportCanvas.height = canvas.height;
-      const exportCtx = exportCanvas.getContext('2d');
+    // 「完成」ボタンクリック時のアニメーション制御
+    completeBtn.addEventListener('click', () => {
+      completedImageDataUrl = generateCompletedImage();
+      previewImage.src = completedImageDataUrl;
 
-      exportCtx.drawImage(canvas, 0, 0);
-      exportCtx.scale(dpr, dpr);
-      drawStamp(exportCtx, stampNameInput.value);
+      // アニメーションクラスをリセットしてインアニメーションを開始
+      previewContainer.classList.remove('anim-in', 'anim-out');
+      void previewContainer.offsetWidth; // リフローを強制してアニメーションを再始動
+      previewContainer.classList.add('anim-in');
+      previewOverlay.classList.add('active');
 
-      const link = document.createElement('a');
-      link.download = `kakizome_${new Date().getFullYear()}.png`;
-      link.href = exportCanvas.toDataURL('image/png');
-      link.click();
+      // 1.3秒後（Z軸バウンド完了＋少し鑑賞する時間）にアウトアニメーション開始
+      setTimeout(() => {
+        previewContainer.classList.remove('anim-in');
+        previewContainer.classList.add('anim-out');
+      }, 1300);
+
+      // 1.3s + 0.8s = 2.1s 後にオーバーレイを閉じてモーダルを表示
+      setTimeout(() => {
+        previewOverlay.classList.remove('active');
+        previewContainer.classList.remove('anim-out');
+        postModal.classList.add('active');
+        commentInput.focus();
+      }, 2100);
+    });
+
+    cancelPostBtn.addEventListener('click', () => {
+      postModal.classList.remove('active');
+    });
+
+    submitPostBtn.addEventListener('click', () => {
+      const name = stampNameInput.value.trim();
+      const comment = commentInput.value.trim();
+      submitWork(name, comment, completedImageDataUrl);
+    });
+
+    redownloadBtn.addEventListener('click', () => {
+      if (completedImageDataUrl) {
+        downloadLocalImage(completedImageDataUrl);
+      }
+    });
+
+    closeSavedModalBtn.addEventListener('click', () => {
+      savedModal.classList.remove('active');
     });
 
     initCanvas();
